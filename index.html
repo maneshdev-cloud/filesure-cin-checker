@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FileSure CIN Checker — Plain-English Indian CIN &amp; LLPIN Decoder</title>
+    <meta
+      name="description"
+      content="Check and decode 21-character Indian Corporate Identity Numbers (CIN) and 7-character LLPINs in plain English right in your browser."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">FS</span>
+          <div>
+            <h1 class="brand-title">FileSure CIN Format Checker</h1>
+            <p class="brand-subtitle">
+              Plain-English structure check for Indian CINs and LLPINs — runs
+              100% locally in your browser.
+            </p>
+          </div>
+        </div>
+        <div class="privacy-pill" aria-label="Browser-only privacy guarantee">
+          <span class="dot" aria-hidden="true"></span>
+          No server upload · Zero tracking
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="card checker-card" aria-labelledby="checker-heading">
+        <div class="checker-header">
+          <div>
+            <h2 id="checker-heading" class="section-title">
+              Check &amp; decode an identifier
+            </h2>
+            <p class="section-help">
+              Paste a 21-character Corporate Identity Number (CIN) or a
+              7-character LLPIN. Extra spaces, hyphens, and lowercase letters
+              are cleaned automatically.
+            </p>
+          </div>
+          <span id="char-count-pill" class="char-pill" aria-live="off"
+            >0 characters</span
+          >
+        </div>
+
+        <form id="cin-form" class="checker-form" novalidate>
+          <label for="cin-input" class="visually-hidden">
+            Corporate Identity Number (CIN) or LLPIN
+          </label>
+          <div class="input-row">
+            <input
+              id="cin-input"
+              name="cin"
+              type="text"
+              class="cin-input"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="e.g. L17110MH1973PLC019786 or AAA-1234"
+              aria-describedby="examples-caption"
+            />
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">
+                Check format
+              </button>
+              <button
+                type="button"
+                id="clear-btn"
+                class="btn btn-ghost"
+                hidden
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="examples-bar">
+          <span id="examples-caption" class="examples-label">Examples:</span>
+          <div id="examples-list" class="examples-list" role="group" aria-label="Guided example inputs"></div>
+        </div>
+      </section>
+
+      <section
+        id="results-region"
+        class="results-region"
+        aria-live="polite"
+        aria-atomic="false"
+      ></section>
+
+      <details class="card reference-card">
+        <summary class="reference-summary">
+          How to read a 21-character CIN vs a 7-character LLPIN
+        </summary>
+        <div class="reference-grid">
+          <div class="ref-item">
+            <h3>1. Listing status (Pos 1)</h3>
+            <p>
+              <strong>L</strong> for Listed on an Indian stock exchange, or
+              <strong>U</strong> for Unlisted.
+            </p>
+          </div>
+          <div class="ref-item">
+            <h3>2. Industry code (Pos 2–6)</h3>
+            <p>
+              Five digits representing the primary NIC business classification
+              code assigned at registration.
+            </p>
+          </div>
+          <div class="ref-item">
+            <h3>3. State / UT (Pos 7–8)</h3>
+            <p>
+              Two-letter code for the Registrar of Companies state or union
+              territory (for example, <strong>MH</strong> or <strong>KA</strong>).
+            </p>
+          </div>
+          <div class="ref-item">
+            <h3>4. Incorporation year (Pos 9–12)</h3>
+            <p>
+              Four-digit calendar year the company was incorporated (such as
+              <strong>1973</strong> or <strong>2020</strong>).
+            </p>
+          </div>
+          <div class="ref-item">
+            <h3>5. Company type (Pos 13–15)</h3>
+            <p>
+              Three letters showing structure/ownership: <strong>PLC</strong>
+              (Public), <strong>PTC</strong> (Private), <strong>OPC</strong>,
+              <strong>NPL</strong> (Section 8), <strong>GOI</strong>, etc.
+            </p>
+          </div>
+          <div class="ref-item">
+            <h3>6. Registration number (Pos 16–21)</h3>
+            <p>
+              Six-digit RoC serial number, including any leading zeros (such as
+              <strong>019786</strong>).
+            </p>
+          </div>
+        </div>
+        <p class="reference-note">
+          <strong>LLPIN format:</strong> Limited Liability Partnerships use a
+          7-character code such as <strong>AAA-1234</strong> (3 letters + 4
+          digits) instead of a 21-character CIN. Neither CINs nor LLPINs contain
+          a mathematical check digit.
+        </p>
+      </details>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>FileSure CIN Format Checker</span>
+        <span>
+          Format &amp; code-table check only — does not query live MCA records.
+        </span>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
