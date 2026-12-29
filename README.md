@@ -1,50 +1,63 @@
-# FileSure CIN Checker — Plain-English CIN & LLPIN Explainer
+# FileSure CIN Checker
 
-A 100% browser-only public web tool that cleans messy copied Corporate Identification Numbers (CINs) and LLPINs, checks structure in strict order, explains valid 21-character CINs in plain English, and gives specific actionable guidance when something looks wrong.
+[![CI](https://github.com/maneshdev-cloud/filesure-cin-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/maneshdev-cloud/filesure-cin-checker/actions/workflows/ci.yml)
 
-- **Live Hosted Page:** *(Added upon Vercel / GitHub Pages deployment)*
-- **Public Repository:** *(Added upon GitHub repository push)*
+**Live public app:** https://filesure-cin-checker-wheat.vercel.app  
+**GitHub repository:** https://github.com/maneshdev-cloud/filesure-cin-checker
 
----
+A browser-only, plain-English checker and decoder for Indian 21-character **Corporate Identity Numbers (CIN)** and 7-character **LLPINs** (`AAA-1234`). Built with zero runtime dependencies and zero backend uploads.
 
-## Why This Exists
-To a first-time user, a CIN like `L17110MH1973PLC019786` looks like random characters, and copy-pasting from PDFs often leaves lowercase letters, spaces, hyphens, or line breaks. A weak checker only prints `"Valid"` or `"Invalid"`. This tool answers four practical questions in plain English:
-1. What did the page understand from what you pasted? (Shows original vs cleaned value)
-2. Is it a **CIN**, an **LLPIN** (`AAA-1234`), or neither?
-3. If it follows the CIN structure, what does each of the 6 parts mean?
-4. If it fails, **which exact part failed** and **what should you check on your document**?
+> **Important limit:** Format checking cannot prove that a company exists or that the CIN belongs to a named company. Always match the CIN with the source document.
 
-> **Important Scope & Honesty Limit:** Format and code-table checks **cannot prove that a company actually exists, is active, or belongs to a specific company name**. A 21-character CIN has **no checksum digit**. Always verify live existence via the official Ministry of Corporate Affairs portal (`mca.gov.in`).
+## What It Answers in Plain English
 
----
+1. **What the page read from your input:** Automatically cleans leading/trailing whitespace, inner spaces, hyphens, typographic dashes, and lowercase letters—while visibly showing both `Value you pasted` and `Cleaned value used for checking` whenever anything changed.
+2. **CIN vs LLPIN vs neither:** Recognizes 7-character LLPINs (such as `AAA-1234` or `aab 0042`) separately and explains why 6-part company CIN decoding does not apply to Limited Liability Partnerships.
+3. **What every part means:** Produces a 1-sentence story, an **Interactive 6-Part Visual Anatomy Strip** linked to 6 plain-English cards, and a **Copy plain-English summary** button:
+   - Pos 1: Listing status (`L` Listed / `U` Unlisted)
+   - Pos 2–6: 5-digit NIC industry classification code (preserved verbatim without guessing sector names)
+   - Pos 7–8: 2-letter State / Union Territory RoC code (includes standard + verified legacy/transitional codes such as `LA`, `TG`, `OD`, `UR`, `UA`, `BH`, `ME`, `MI`, `DD`, `DN` with transparency notes)
+   - Pos 9–12: Incorporation year (`1850` through current year, supporting historical registrations such as `L99999MH1863PLC000002`)
+   - Pos 13–15: Company type (`PLC`, `PTC`, `OPC`, `NPL`, `GOI`, `SGC`, `FTC`, `GAP`, `GAT`, `ULL`, `ULT`, plus cautious specialist entries `FLC` and `GOC`)
+   - Pos 16–21: 6-digit RoC registration number (leading zeros preserved verbatim)
+4. **If invalid, what failed and what to check next:** Follows a fixed 12-step validation precedence (empty input -> extra prose/punctuation -> LLPIN -> 21-char length -> character type per position -> listing letter -> state code -> year bounds -> company type), highlights the exact broken slot/character, and surfaces `'O'`/`'0'` and `'I'`/`'L'`/`'1'` lookalike guidance.
 
-## Architecture (Browser-Only, Zero Backend)
-- `index.html` — Semantic, accessible UI (large paste field, guided examples, visual 6-part anatomy strip, plain-English result & limit note).
-- `styles.css` — Responsive mobile (`390px`) & desktop layout with icon + text indicators (no color-only meaning) and clear keyboard focus rings.
-- `src/codes.js` — Verified MCA State/UT table (current + legacy/merged codes) and Company Category table with source nuance notes.
-- `src/cin.js` — Pure functions (`cleanInput`, `validateAndDecode`, `formatPlainEnglishSummary`) completely decoupled from DOM APIs.
-- `src/app.js` — UI wiring, interactive anatomy-strip spotlighting, clipboard summary copy.
-- `tests/cin.test.js` — Comprehensive test matrix covering all 17 brief scenarios + boundary/edge cases (`npm test`).
-- `RESEARCH_NOTES.md`, `DECISIONS.md`, `STEERING_LOG.md`, `ai-chats/` — Verifiable research sources, decisions, real AI mistake caught/fixed, and complete AI chat records.
+## Project Structure
 
----
+- [index.html](./index.html) — Semantic HTML entry point with accessible form, guided examples, and CIN/LLPIN reference toggle.
+- [styles.css](./styles.css) — Clean, responsive light theme with zero horizontal overflow at `390px` mobile and `1280px` desktop.
+- [src/codes.js](./src/codes.js) — Verified MCA lookup tables, year bounds, and 3 guided examples.
+- [src/cin.js](./src/cin.js) — Pure, DOM-free input normalization, 12-step validator, decoder, and clipboard summary formatter.
+- [src/app.js](./src/app.js) — Browser event controller using safe text DOM updates (`textContent` only).
+- [tests/cin.test.js](./tests/cin.test.js) — Automated Node `node:test` suite (`18` tests covering valid, edge-case, cleaning, boundary, precedence, and regression scenarios).
+- [RESEARCH_NOTES.md](./RESEARCH_NOTES.md) — Verified MCA structure rules and domain research notes.
+- [DECISIONS.md](./DECISIONS.md) — Architectural rationale for Vanilla ES Modules + Node native test runner.
+- [STEERING_LOG.md](./STEERING_LOG.md) — Documented AI steering constraints and caught bugs fixed across commits.
+- [ai-chats/](./ai-chats/README.md) — Chronological Markdown records of research, TDD, and visual audit sessions.
+- [docs/VIDEO_OUTLINE.md](./docs/VIDEO_OUTLINE.md) — Bullet-point memory aid for recording the 5–10 minute walkthrough video.
 
-## Verification Sources (Accessed 29 December 2026)
-*(Detailed breakdown in [`RESEARCH_NOTES.md`](RESEARCH_NOTES.md))*
-- **CIN 6-part structure & listing flags:** MCA India CIN guidance (`mca.gov.in`), `cspratik.com`, `incorpx.io`, `razorpay.com`.
-- **State / UT Jurisdiction Codes (including `LA`, `TG`/`TS`, `OD`/`OR`, `UT`/`UR`/`UA`, `DD`/`DN`, `BH`/`BR`):** MCA/ROC jurisdiction lists (`ddvat.gov.in`, `falconebiz.com`, `incorpx.io`).
-- **Company Category Codes (`PLC`, `PTC`, `OPC`, `NPL`, `ULL`, `ULT`, `GOI`, `SGC`, `GOC`, `FLC`, `FTC`, `GAP`, `GAT`):** `capreetiaggarwal.com`, `taxguru.in`, `instafinancials.com`, `legalxindia.com`.
-- **LLPIN (`AAA-1234`):** MCA LLP registration guides (`indiafilings.com`, `kanakkupillai.com`, `refogo.com`).
-- **NIC Industry Codes (2004 vs 2008) & Historical Companies Act (`1850`):** `mospi.gov.in`, `registerkaro.in`, `taxguru.in`, `insiderbiz.in` (`L99999MH1863PLC000002`).
+## Running Locally & Testing
 
----
+No install or build step is needed. Requires **Node.js 20+** (verified on `Node v24.13.0`) to run the automated test suite or serve locally:
 
-## Run Tests Locally
-Requires Node.js `>= 20` (tested on `v24.13.0`, zero npm packages needed):
 ```bash
+# Run automated test suite
 npm test
+
+# Serve statically in any local HTTP server (ES modules require http:// rather than file://)
+npx --yes serve .
 ```
-Or serve locally to open in any browser:
+
+Or with Python:
+
 ```bash
-npx serve .
+python -m http.server 4173
 ```
+
+Then open `http://127.0.0.1:4173/` in your browser.
+
+## Known Limitations
+
+- **No live MCA verification:** Indian CINs and LLPINs contain **no mathematical check digit**; passing format validation does not confirm active registration or company identity.
+- **No guessed NIC sector names:** Keeps the 5-digit industry code accurate rather than guessing from an unverified sector table.
+- **No bulk lookup or persistence:** Intentionally scoped as a fast, zero-tracking, single-identifier checker.
