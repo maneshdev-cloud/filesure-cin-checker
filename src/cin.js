@@ -26,25 +26,6 @@ const LABEL_WORDS = new Set([
   'REGISTRATION',
 ]);
 
-const POSITION_SPEC = Array.from({ length: 21 }, (_, index) => {
-  if (index === 0) {
-    return { expected: 'letter', partKey: 'listing', segmentName: 'listing status' };
-  }
-  if (index >= 1 && index <= 5) {
-    return { expected: 'digit', partKey: 'industry', segmentName: 'industry code' };
-  }
-  if (index >= 6 && index <= 7) {
-    return { expected: 'letter', partKey: 'state', segmentName: 'state code' };
-  }
-  if (index >= 8 && index <= 11) {
-    return { expected: 'digit', partKey: 'year', segmentName: 'incorporation year' };
-  }
-  if (index >= 12 && index <= 14) {
-    return { expected: 'letter', partKey: 'companyType', segmentName: 'company type' };
-  }
-  return { expected: 'digit', partKey: 'regNo', segmentName: 'registration number' };
-});
-
 function isLetter(ch) {
   return ch >= 'A' && ch <= 'Z';
 }
@@ -69,6 +50,84 @@ function lookalikeHint(expected, foundChar) {
   return '';
 }
 
+const CONFUSABLE_LETTERS = {
+  B: ['P', 'R', 'D'],
+  C: ['G', 'O'],
+  D: ['O', 'B', 'P'],
+  E: ['F'],
+  F: ['E', 'P'],
+  G: ['C', 'O', 'Q'],
+  H: ['M', 'N'],
+  I: ['L', 'J', 'T'],
+  J: ['I', 'L'],
+  K: ['X', 'R'],
+  L: ['I', 'J'],
+  M: ['N', 'H', 'W'],
+  N: ['M', 'H'],
+  O: ['C', 'D', 'G', 'Q'],
+  P: ['B', 'R', 'F'],
+  Q: ['O', 'G'],
+  R: ['B', 'P', 'K'],
+  S: ['Z'],
+  U: ['V'],
+  V: ['U', 'W', 'Y'],
+  W: ['V', 'M'],
+  Z: ['S'],
+};
+
+function singleCharDifferenceIndex(a, b) {
+  if (a.length !== b.length) return -1;
+  let diffIdx = -1;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      if (diffIdx !== -1) return -1;
+      diffIdx = i;
+    }
+  }
+  return diffIdx;
+}
+
+/**
+ * Returns unambiguous distance-1 suggestions formatted strictly as a verification question.
+ * When >2 raw Hamming-1 candidates exist, narrows via OCR/visual letter confusables
+ * rather than guessing blindly.
+ */
+function findCloseCodeMatches(code, table) {
+  const hammingMatches = [];
+  const confusableMatches = [];
+
+  for (const [candidate, info] of Object.entries(table)) {
+    const diffIdx = singleCharDifferenceIndex(code, candidate);
+    if (diffIdx === -1) continue;
+    const entry = { code: candidate, name: info.name };
+    hammingMatches.push(entry);
+
+    const expectedNeighbors = CONFUSABLE_LETTERS[code[diffIdx]] ?? [];
+    if (expectedNeighbors.includes(candidate[diffIdx])) {
+      confusableMatches.push(entry);
+    }
+  }
+
+  if (confusableMatches.length >= 1 && confusableMatches.length <= 2) {
+    return confusableMatches;
+  }
+  // On 2-letter state codes, avoid blind single-letter guesses like "ZZ" -> "MZ"
+  // unless characters are visually confusable. On 3-letter type codes, a unique
+  // distance-1 match (e.g. "PLG" -> "PLC", "PVC" -> "PTC") is specific enough to ask.
+  if (code.length >= 3 && hammingMatches.length === 1) {
+    return hammingMatches;
+  }
+  return [];
+}
+
+function formatSuggestionQuestion(badCode, matches) {
+  if (!matches || matches.length === 0) {
+    return '';
+  }
+  const formatted = matches.map((m) => `${m.code} (${m.name})`).join(' or ');
+  return `Suggestion only (unconfirmed): could "${badCode}" be a mistyped ${formatted}? Verify against the source document — never auto-applied.`;
+}
+
 function detectExtraWords(normalizedUpper, cleaned) {
   if (/[^A-Z0-9\s-]/.test(normalizedUpper)) {
     return true;
@@ -79,13 +138,10 @@ function detectExtraWords(normalizedUpper, cleaned) {
     return false;
   }
 
-  // Reject inputs that mix prose label words (e.g., "CIN", "Company") with a code.
   if (tokens.some((token) => LABEL_WORDS.has(token))) {
     return true;
   }
 
-  // Reject multi-token inputs where one token (ignoring hyphens) already looks like
-  // a full CIN (>21 total chars) or LLPIN (>7 total chars) surrounded by extra words.
   const hasFullStandaloneCin = tokens.some(
     (token) => token.replace(/-/g, '').length === 21
   );
@@ -100,7 +156,6 @@ function detectExtraWords(normalizedUpper, cleaned) {
     return true;
   }
 
-  // Detect two adjacent tokens forming an LLPIN accompanied by extra words (e.g. "Partner AAA 1234").
   const adjacentLlpin = tokens.some((token, idx) => {
     if (idx === tokens.length - 1) return false;
     const pair = (token + tokens[idx + 1]).replace(/-/g, '');
@@ -110,8 +165,6 @@ function detectExtraWords(normalizedUpper, cleaned) {
     return true;
   }
 
-  // Multi-word prose phrases without any digits (such as company names pasted by mistake)
-  // are rejected as extra words rather than confusing length counts.
   if (!/\d/.test(cleaned) && tokens.some((token) => /^[A-Z]{4,}$/.test(token))) {
     return true;
   }
@@ -142,11 +195,181 @@ export function cleanInput(raw) {
   };
 }
 
-function buildVisualSlots(cleaned, error = null) {
+function makeBadCharError(idx, ch, expected, partKey, segmentName) {
+  const pos1 = idx + 1;
+  const article = expected === 'letter' ? 'a letter' : 'a digit';
+  const foundKind = isLetter(ch) ? `the letter ${ch}` : `the digit ${ch}`;
+  const hint = lookalikeHint(expected, ch);
+  const actionBase = hint
+    ? `Compare character ${pos1} (${segmentName}) against the original incorporation certificate or PDF and fix the lookalike character.`
+    : `Check character ${pos1} in the ${segmentName} on the source document and replace ${foundKind} with ${article}.`;
+  return {
+    code: 'bad_character',
+    heading: `Wrong character type at position ${pos1}`,
+    message: `Character ${pos1} should be ${article} in the ${segmentName}, but the page found ${foundKind}.${hint ? ` ${hint}` : ''}`,
+    action: actionBase,
+    suggestionQuestion: '',
+    partKey,
+    highlightPositions: [idx],
+  };
+}
+
+function findFirstBadChar(cleaned, start, end, expected) {
+  for (let idx = start; idx < end; idx += 1) {
+    const ch = cleaned[idx];
+    const ok = expected === 'letter' ? isLetter(ch) : isDigit(ch);
+    if (!ok) {
+      return { idx, ch };
+    }
+  }
+  return null;
+}
+
+/**
+ * Validates all 6 segments strictly left-to-right per MCA CIN precedence,
+ * returning every defect spotted so primary error stops cleanly while
+ * secondary defects help the user fix multiple typos in one pass.
+ */
+function collectSegmentDefects(cleaned, currentYear) {
+  const defects = [];
+
+  // Segment 1: Listing status (Pos 1)
+  if (!isLetter(cleaned[0])) {
+    defects.push(makeBadCharError(0, cleaned[0], 'letter', 'listing', 'listing status'));
+  } else if (!LISTING_STATUS[cleaned[0]]) {
+    const listingCode = cleaned[0];
+    defects.push({
+      code: 'bad_listing_status',
+      heading: `Listing status "${listingCode}" is not recognized`,
+      message: `Character 1 is "${listingCode}", but a CIN starts with "L" (Listed) or "U" (Unlisted).`,
+      action:
+        'Check character 1 on the source document to confirm whether it reads "L" or "U".',
+      suggestionQuestion: '',
+      partKey: 'listing',
+      highlightPositions: [0],
+    });
+  }
+
+  // Segment 2: Industry code (Pos 2-6)
+  const badIndustry = findFirstBadChar(cleaned, 1, 6, 'digit');
+  if (badIndustry) {
+    defects.push(
+      makeBadCharError(badIndustry.idx, badIndustry.ch, 'digit', 'industry', 'industry code')
+    );
+  }
+
+  // Segment 3: State / UT RoC code (Pos 7-8)
+  const badStateChar = findFirstBadChar(cleaned, 6, 8, 'letter');
+  if (badStateChar) {
+    defects.push(
+      makeBadCharError(badStateChar.idx, badStateChar.ch, 'letter', 'state', 'state code')
+    );
+  } else {
+    const stateCode = cleaned.slice(6, 8);
+    if (!STATE_CODES[stateCode]) {
+      const suggestions = findCloseCodeMatches(stateCode, STATE_CODES);
+      const suggestionQuestion = formatSuggestionQuestion(stateCode, suggestions);
+      defects.push({
+        code: 'unknown_state',
+        heading: `State code "${stateCode}" is not in the MCA state list`,
+        message: `Characters 7 and 8 are "${stateCode}", which does not match any verified Indian state or union territory RoC code.`,
+        action:
+          'Check characters 7 and 8 on the source document without guessing.',
+        suggestionQuestion,
+        suggestions,
+        partKey: 'state',
+        highlightPositions: [6, 7],
+      });
+    }
+  }
+
+  // Segment 4: Incorporation year (Pos 9-12)
+  const badYearChar = findFirstBadChar(cleaned, 8, 12, 'digit');
+  if (badYearChar) {
+    defects.push(
+      makeBadCharError(
+        badYearChar.idx,
+        badYearChar.ch,
+        'digit',
+        'year',
+        'incorporation year'
+      )
+    );
+  } else {
+    const yearStr = cleaned.slice(8, 12);
+    const yearNum = Number.parseInt(yearStr, 10);
+    if (yearNum < MIN_INCORPORATION_YEAR || yearNum > currentYear) {
+      const isFuture = yearNum > currentYear;
+      defects.push({
+        code: 'implausible_year',
+        heading: `Incorporation year ${yearStr} is outside plausible bounds`,
+        message: isFuture
+          ? `Characters 9 to 12 read ${yearStr}, which is in the future relative to ${currentYear}.`
+          : `Characters 9 to 12 read ${yearStr}, which is earlier than ${MIN_INCORPORATION_YEAR} (earliest modern Indian Joint Stock Companies Act era supported here).`,
+        action:
+          'Check characters 9 to 12 against the company incorporation date on the source document.',
+        suggestionQuestion: '',
+        partKey: 'year',
+        highlightPositions: [8, 9, 10, 11],
+      });
+    }
+  }
+
+  // Segment 5: Company type code (Pos 13-15)
+  const badTypeChar = findFirstBadChar(cleaned, 12, 15, 'letter');
+  if (badTypeChar) {
+    defects.push(
+      makeBadCharError(badTypeChar.idx, badTypeChar.ch, 'letter', 'companyType', 'company type')
+    );
+  } else {
+    const typeCode = cleaned.slice(12, 15);
+    if (!COMPANY_TYPES[typeCode]) {
+      const suggestions = findCloseCodeMatches(typeCode, COMPANY_TYPES);
+      const suggestionQuestion = formatSuggestionQuestion(typeCode, suggestions);
+      defects.push({
+        code: 'unknown_company_type',
+        heading: `Company type code "${typeCode}" is not recognized`,
+        message: `Characters 13 to 15 are "${typeCode}", which does not match the verified MCA company type codes supported by this tool.`,
+        action:
+          'Check characters 13 to 15 (such as PLC, PTC, OPC, or NPL) on the source document or double-check the MCA portal.',
+        suggestionQuestion,
+        suggestions,
+        partKey: 'companyType',
+        highlightPositions: [12, 13, 14],
+      });
+    }
+  }
+
+  // Segment 6: RoC registration number (Pos 16-21)
+  const badRegChar = findFirstBadChar(cleaned, 15, 21, 'digit');
+  if (badRegChar) {
+    defects.push(
+      makeBadCharError(
+        badRegChar.idx,
+        badRegChar.ch,
+        'digit',
+        'regNo',
+        'registration number'
+      )
+    );
+  }
+
+  return defects;
+}
+
+function buildVisualSlots(cleaned, defects = []) {
   if (cleaned.length !== 21) {
     return [];
   }
-  const errorIndices = new Set(error?.highlightPositions ?? []);
+  const errorIndices = new Set();
+  const errorPartKeys = new Set();
+  for (const d of defects) {
+    if (d?.partKey) errorPartKeys.add(d.partKey);
+    for (const idx of d?.highlightPositions ?? []) {
+      errorIndices.add(idx);
+    }
+  }
+
   return PART_DEFINITIONS.map((def) => {
     const [start, end] = def.slice;
     const value = cleaned.slice(start, end);
@@ -165,7 +388,7 @@ function buildVisualSlots(cleaned, error = null) {
       positions: def.positions,
       role: def.role,
       value,
-      isError: error?.partKey === def.key,
+      isError: errorPartKeys.has(def.key),
       chars,
     };
   });
@@ -190,7 +413,7 @@ function formatCompanyTypePhrase(typeCode, entry) {
   return map[typeCode] ?? entry.name.toLowerCase();
 }
 
-function makeInvalid(cleanState, error) {
+function makeInvalid(cleanState, error, defects = [error], lengthAlignment = null) {
   return {
     status: 'invalid',
     raw: cleanState.raw,
@@ -198,14 +421,53 @@ function makeInvalid(cleanState, error) {
     changed: cleanState.changed,
     formatLimitNote: FORMAT_LIMIT_NOTE,
     parts: [],
-    slots: buildVisualSlots(cleanState.cleaned, error),
+    slots: buildVisualSlots(cleanState.cleaned, defects),
+    secondaryIssues: defects.slice(1).map((d) => ({
+      code: d.code,
+      partKey: d.partKey,
+      message: d.message,
+      highlightPositions: d.highlightPositions,
+    })),
+    lengthAlignment,
     error,
   };
 }
 
 /**
+ * Aligns a near-length candidate string against the 6 expected CIN segments
+ * so users immediately spot where missing or extra characters occur.
+ */
+export function getLengthAlignment(cleaned) {
+  const segments = PART_DEFINITIONS.map((def) => {
+    const [start, end] = def.slice;
+    const expectedLength = end - start;
+    const actual =
+      start < cleaned.length
+        ? cleaned.slice(start, Math.min(end, cleaned.length))
+        : '';
+    return {
+      key: def.key,
+      label: def.label,
+      positions: def.positions,
+      expectedLength,
+      actual,
+      missingCount: Math.max(0, expectedLength - actual.length),
+      role: def.role,
+    };
+  });
+
+  return {
+    cleanedLength: cleaned.length,
+    expectedLength: 21,
+    delta: cleaned.length - 21,
+    segments,
+    overflow: cleaned.length > 21 ? cleaned.slice(21) : '',
+  };
+}
+
+/**
  * Validates and decodes an Indian Corporate Identity Number (CIN) or LLPIN
- * in strict fixed validation order.
+ * in strict left-to-right fixed validation order.
  */
 export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
   const cleanState = cleanInput(raw);
@@ -213,29 +475,39 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
 
   // 1. Empty input check
   if (cleaned.length === 0) {
-    return makeInvalid(cleanState, {
-      code: 'empty_input',
-      heading: 'Enter a 21-character CIN to check',
-      message: 'Nothing was entered yet.',
-      action:
-        'Paste a 21-character CIN from a certificate of incorporation, invoice, or MCA filing, or try one of the sample buttons.',
-      partKey: null,
-      highlightPositions: [],
-    });
+    return makeInvalid(
+      cleanState,
+      {
+        code: 'empty_input',
+        heading: 'Enter a 21-character CIN to check',
+        message: 'Nothing was entered yet.',
+        action:
+          'Paste a 21-character CIN from a certificate of incorporation, invoice, or MCA filing, or try one of the sample buttons.',
+        suggestionQuestion: '',
+        partKey: null,
+        highlightPositions: [],
+      },
+      []
+    );
   }
 
   // 2. Extra words or disallowed punctuation around the code
   if (cleanState.hasExtraWords) {
-    return makeInvalid(cleanState, {
-      code: 'extra_words',
-      heading: 'Extra words or punctuation found',
-      message:
-        'The pasted text includes labels, notes, or punctuation around the code rather than the identifier by itself.',
-      action:
-        'Paste only the 21-character CIN (or 7-character LLPIN), without labels like "CIN:", brackets, or trailing punctuation.',
-      partKey: null,
-      highlightPositions: [],
-    });
+    return makeInvalid(
+      cleanState,
+      {
+        code: 'extra_words',
+        heading: 'Extra words or punctuation found',
+        message:
+          'The pasted text includes labels, notes, or punctuation around the code rather than the identifier by itself.',
+        action:
+          'Paste only the 21-character CIN (or 7-character LLPIN), without labels like "CIN:", brackets, or trailing punctuation.',
+        suggestionQuestion: '',
+        partKey: null,
+        highlightPositions: [],
+      },
+      []
+    );
   }
 
   // 3. LLPIN recognition (AAA-1234 / AAANNNN)
@@ -250,6 +522,23 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       formatLimitNote: FORMAT_LIMIT_NOTE,
       parts: [],
       slots: [],
+      llpinSlots: [
+        {
+          key: 'llpinPrefix',
+          label: 'Series prefix',
+          positions: '1–3',
+          value: cleaned.slice(0, 3),
+          role: '3-letter MCA LLP series prefix',
+        },
+        {
+          key: 'llpinSerial',
+          label: 'Serial number',
+          positions: '4–7',
+          value: cleaned.slice(3, 7),
+          role: '4-digit sequential LLP registration number',
+        },
+      ],
+      secondaryIssues: [],
       summaryStory: `${llpinFormatted} is a 7-character LLPIN (Limited Liability Partnership Identification Number), not a 21-character company CIN. Limited Liability Partnerships are registered under the LLP Act, so the 6-part company CIN decode rules do not apply.`,
     };
   }
@@ -260,106 +549,42 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       cleaned.length < 21
         ? `${21 - cleaned.length} character${21 - cleaned.length === 1 ? '' : 's'} short`
         : `${cleaned.length - 21} extra character${cleaned.length - 21 === 1 ? '' : 's'}`;
-    return makeInvalid(cleanState, {
-      code: 'wrong_length',
-      heading: `Expected 21 characters, found ${cleaned.length}`,
-      message: `After removing spaces and hyphens, "${cleaned}" has ${cleaned.length} characters (${delta}). A valid company CIN always has 21 characters.`,
-      action:
-        'Check the start and end of the code on the source document for a missed or extra character.',
-      partKey: null,
-      highlightPositions: [],
-    });
+    const alignment =
+      cleaned.length >= 8 && cleaned.length <= 26
+        ? getLengthAlignment(cleaned)
+        : null;
+    return makeInvalid(
+      cleanState,
+      {
+        code: 'wrong_length',
+        heading: `Expected 21 characters, found ${cleaned.length}`,
+        message: `After removing spaces and hyphens, "${cleaned}" has ${cleaned.length} characters (${delta}). A valid company CIN always has 21 characters.`,
+        action:
+          'Check the alignment bar below and compare the start and end of the code against the source document.',
+        suggestionQuestion: '',
+        partKey: null,
+        highlightPositions: [],
+      },
+      [],
+      alignment
+    );
   }
 
-  // 5. Character-type checks across all 21 positions
-  for (let idx = 0; idx < 21; idx += 1) {
-    const ch = cleaned[idx];
-    const spec = POSITION_SPEC[idx];
-    const ok = spec.expected === 'letter' ? isLetter(ch) : isDigit(ch);
-    if (!ok) {
-      const pos1 = idx + 1;
-      const article = spec.expected === 'letter' ? 'a letter' : 'a digit';
-      const foundKind = isLetter(ch) ? `the letter ${ch}` : `the digit ${ch}`;
-      const hint = lookalikeHint(spec.expected, ch);
-      const actionBase = hint
-        ? `Compare character ${pos1} (${spec.segmentName}) against the original incorporation certificate or PDF and fix the lookalike character.`
-        : `Check character ${pos1} in the ${spec.segmentName} on the source document and replace ${foundKind} with ${article}.`;
-      return makeInvalid(cleanState, {
-        code: 'bad_character',
-        heading: `Wrong character type at position ${pos1}`,
-        message: `Character ${pos1} should be ${article} in the ${spec.segmentName}, but the page found ${foundKind}.${hint ? ` ${hint}` : ''}`,
-        action: actionBase,
-        partKey: spec.partKey,
-        highlightPositions: [idx],
-      });
-    }
+  // 5-11. Strict left-to-right segment validation
+  const defects = collectSegmentDefects(cleaned, currentYear);
+  if (defects.length > 0) {
+    return makeInvalid(cleanState, defects[0], defects);
   }
 
-  // 6. Listing status (position 1)
+  // 12. All checks pass — extract and decode all 6 parts
   const listingCode = cleaned[0];
   const listingInfo = LISTING_STATUS[listingCode];
-  if (!listingInfo) {
-    return makeInvalid(cleanState, {
-      code: 'bad_listing_status',
-      heading: `Listing status "${listingCode}" is not recognized`,
-      message: `Character 1 is "${listingCode}", but a CIN starts with "L" (Listed) or "U" (Unlisted).`,
-      action:
-        'Check character 1 on the source document to confirm whether it reads "L" or "U".',
-      partKey: 'listing',
-      highlightPositions: [0],
-    });
-  }
-
-  // 7. State / UT RoC code (positions 7-8)
+  const industryCode = cleaned.slice(1, 6);
   const stateCode = cleaned.slice(6, 8);
   const stateInfo = STATE_CODES[stateCode];
-  if (!stateInfo) {
-    return makeInvalid(cleanState, {
-      code: 'unknown_state',
-      heading: `State code "${stateCode}" is not in the MCA state list`,
-      message: `Characters 7 and 8 are "${stateCode}", which does not match any verified Indian state or union territory RoC code.`,
-      action:
-        'Check characters 7 and 8 on the source document. Verify each letter carefully (for example, G vs 6 or C vs O) without guessing.',
-      partKey: 'state',
-      highlightPositions: [6, 7],
-    });
-  }
-
-  // 8. Incorporation year (positions 9-12)
   const yearStr = cleaned.slice(8, 12);
-  const yearNum = Number.parseInt(yearStr, 10);
-  if (yearNum < MIN_INCORPORATION_YEAR || yearNum > currentYear) {
-    const isFuture = yearNum > currentYear;
-    return makeInvalid(cleanState, {
-      code: 'implausible_year',
-      heading: `Incorporation year ${yearStr} is outside plausible bounds`,
-      message: isFuture
-        ? `Characters 9 to 12 read ${yearStr}, which is in the future relative to ${currentYear}.`
-        : `Characters 9 to 12 read ${yearStr}, which is earlier than ${MIN_INCORPORATION_YEAR} (earliest modern Indian Joint Stock Companies Act era supported here).`,
-      action:
-        'Check characters 9 to 12 against the company incorporation date on the source document.',
-      partKey: 'year',
-      highlightPositions: [8, 9, 10, 11],
-    });
-  }
-
-  // 9. Company type code (positions 13-15)
   const typeCode = cleaned.slice(12, 15);
   const typeInfo = COMPANY_TYPES[typeCode];
-  if (!typeInfo) {
-    return makeInvalid(cleanState, {
-      code: 'unknown_company_type',
-      heading: `Company type code "${typeCode}" is not recognized`,
-      message: `Characters 13 to 15 are "${typeCode}", which does not match the verified MCA company type codes supported by this tool.`,
-      action:
-        'Check characters 13 to 15 (such as PLC, PTC, OPC, or NPL) on the source document or double-check the MCA portal.',
-      partKey: 'companyType',
-      highlightPositions: [12, 13, 14],
-    });
-  }
-
-  // 10. All checks pass — extract and decode all 6 parts
-  const industryCode = cleaned.slice(1, 6);
   const regNo = cleaned.slice(15, 21);
 
   const parts = [
@@ -379,7 +604,7 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       positions: PART_DEFINITIONS[1].positions,
       value: industryCode,
       meaning: `NIC industry classification code ${industryCode}`,
-      note: 'Kept as the exact 5-digit code (not guessed as a sector label because MCA assigns NIC-2004/2008 activity codes).',
+      note: 'Shown verbatim because NIC code meanings shifted across historical revisions (NIC-1987, 1998, 2004, and 2008). Guessing a sector label without revision metadata can misclassify older companies.',
     },
     {
       index: 3,
@@ -388,7 +613,9 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       positions: PART_DEFINITIONS[2].positions,
       value: stateCode,
       meaning: stateInfo.name,
-      note: stateInfo.note ?? 'Registrar of Companies (RoC) registration state / union territory.',
+      note:
+        stateInfo.note ??
+        'Registrar of Companies (RoC) registration state / union territory.',
     },
     {
       index: 4,
@@ -431,7 +658,130 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
     formatLimitNote: FORMAT_LIMIT_NOTE,
     parts,
     slots: buildVisualSlots(cleaned),
+    secondaryIssues: [],
     summaryStory,
+  };
+}
+
+/**
+ * Compares two CIN / LLPIN strings part-by-part to highlight exact document differences.
+ */
+export function compareCins(rawA, rawB, currentYear = new Date().getFullYear()) {
+  const left = validateAndDecode(rawA, currentYear);
+  const right = validateAndDecode(rawB, currentYear);
+
+  if (left.status === 'valid_cin' && right.status === 'valid_cin') {
+    const partDiffs = left.parts.map((leftPart, idx) => {
+      const rightPart = right.parts[idx];
+      const matches = leftPart.value === rightPart.value;
+      const charDiffs = leftPart.value.split('').map((ch, i) => ({
+        leftChar: ch,
+        rightChar: rightPart.value[i],
+        same: ch === rightPart.value[i],
+      }));
+      return {
+        key: leftPart.key,
+        label: leftPart.label,
+        positions: leftPart.positions,
+        leftValue: leftPart.value,
+        rightValue: rightPart.value,
+        leftMeaning: leftPart.meaning,
+        rightMeaning: rightPart.meaning,
+        matches,
+        charDiffs,
+      };
+    });
+
+    const differing = partDiffs.filter((d) => !d.matches);
+    const status = differing.length === 0 ? 'identical' : 'partial_diff';
+    const summaryHeading =
+      differing.length === 0
+        ? 'All 6 CIN parts match identically'
+        : `${differing.length} of 6 CIN parts differ`;
+    const summaryDetail =
+      differing.length === 0
+        ? `After cleaning formatting, both inputs resolve to ${left.cleaned}.`
+        : `Differences appear in: ${differing
+            .map((d) => `${d.label} (${d.leftValue} vs ${d.rightValue})`)
+            .join(', ')}.`;
+
+    return {
+      status,
+      left,
+      right,
+      summaryHeading,
+      summaryDetail,
+      partDiffs,
+      formatLimitNote: FORMAT_LIMIT_NOTE,
+    };
+  }
+
+  if (left.status === 'llpin_recognized' && right.status === 'llpin_recognized') {
+    const partDiffs = left.llpinSlots.map((slotA, idx) => {
+      const slotB = right.llpinSlots[idx];
+      const matches = slotA.value === slotB.value;
+      const charDiffs = slotA.value.split('').map((ch, i) => ({
+        leftChar: ch,
+        rightChar: slotB.value[i],
+        same: ch === slotB.value[i],
+      }));
+      return {
+        key: slotA.key,
+        label: slotA.label,
+        positions: slotA.positions,
+        leftValue: slotA.value,
+        rightValue: slotB.value,
+        leftMeaning: slotA.role,
+        rightMeaning: slotB.role,
+        matches,
+        charDiffs,
+      };
+    });
+    const matches = left.llpinFormatted === right.llpinFormatted;
+    return {
+      status: matches ? 'identical' : 'partial_diff',
+      left,
+      right,
+      summaryHeading: matches
+        ? 'Both LLPINs match identically'
+        : 'LLPIN values differ',
+      summaryDetail: matches
+        ? `Both inputs normalize to ${left.llpinFormatted}.`
+        : `${left.llpinFormatted} vs ${right.llpinFormatted}.`,
+      partDiffs,
+      formatLimitNote: FORMAT_LIMIT_NOTE,
+    };
+  }
+
+  if (
+    (left.status === 'valid_cin' && right.status === 'llpin_recognized') ||
+    (left.status === 'llpin_recognized' && right.status === 'valid_cin')
+  ) {
+    return {
+      status: 'different_types',
+      left,
+      right,
+      summaryHeading: 'Different entity identifier types (CIN vs LLPIN)',
+      summaryDetail:
+        'One value is a 21-character Company CIN and the other is a 7-character LLPIN, so part-by-part alignment does not apply.',
+      partDiffs: [],
+      formatLimitNote: FORMAT_LIMIT_NOTE,
+    };
+  }
+
+  const failingSides = [
+    left.status === 'invalid' ? `Value A (${left.error.heading})` : null,
+    right.status === 'invalid' ? `Value B (${right.error.heading})` : null,
+  ].filter(Boolean);
+
+  return {
+    status: 'incomplete_or_invalid',
+    left,
+    right,
+    summaryHeading: 'Fix invalid or empty input before comparing parts',
+    summaryDetail: failingSides.join(' · '),
+    partDiffs: [],
+    formatLimitNote: FORMAT_LIMIT_NOTE,
   };
 }
 
@@ -484,4 +834,32 @@ export function formatPlainEnglishSummary(result) {
     '',
     `Important limit: ${result.formatLimitNote}`,
   ].join('\n');
+}
+
+/**
+ * Formats a clipboard-ready plain-English diff between two compared CINs or LLPINs.
+ */
+export function formatComparisonSummary(comparison) {
+  if (!comparison) {
+    return '';
+  }
+  const lines = [
+    `CIN Comparison: ${comparison.summaryHeading}`,
+    `Value A: ${comparison.left.cleaned || '(empty)'}`,
+    `Value B: ${comparison.right.cleaned || '(empty)'}`,
+    `Summary: ${comparison.summaryDetail}`,
+  ];
+
+  if (comparison.partDiffs.length > 0) {
+    lines.push('', 'Part-by-part breakdown:');
+    for (const diff of comparison.partDiffs) {
+      const marker = diff.matches ? 'Matches' : 'Differs';
+      lines.push(
+        `- ${diff.label} (pos ${diff.positions}): ${diff.leftValue} vs ${diff.rightValue} [${marker}]`
+      );
+    }
+  }
+
+  lines.push('', `Important limit: ${comparison.formatLimitNote}`);
+  return lines.join('\n');
 }

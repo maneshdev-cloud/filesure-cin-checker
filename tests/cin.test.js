@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleanInput,
-  validateAndDecode,
+  compareCins,
+  formatComparisonSummary,
   formatPlainEnglishSummary,
+  getLengthAlignment,
+  validateAndDecode,
 } from '../src/cin.js';
 import {
   FORMAT_LIMIT_NOTE,
@@ -322,4 +325,94 @@ test('keeps spaced broken CINs on length and character diagnostics rather than f
   assert.equal(spacedBadChar.error.code, 'bad_character');
   assert.equal(spacedBadChar.error.partKey, 'year');
   assert.match(spacedBadChar.error.message, /O and zero/i);
+});
+
+test('enforces left-to-right segment precedence and surfaces secondary defects', () => {
+  // Position 1 has wrong listing letter 'X' AND position 4 has letter 'A' in industry code:
+  // primary failure MUST stop left-to-right at listing status, while secondaryIssues lists pos 4.
+  const multi1 = validateAndDecode('X17A10MH1973PLC019786', CURRENT_YEAR);
+  assert.equal(multi1.status, 'invalid');
+  assert.equal(multi1.error.code, 'bad_listing_status');
+  assert.equal(multi1.error.partKey, 'listing');
+  assert.equal(multi1.secondaryIssues.length, 1);
+  assert.equal(multi1.secondaryIssues[0].partKey, 'industry');
+
+  // Unknown state 'ZZ' AND letter 'O' in incorporation year
+  const multi2 = validateAndDecode('L17110ZZ197OPLC019786', CURRENT_YEAR);
+  assert.equal(multi2.status, 'invalid');
+  assert.equal(multi2.error.code, 'unknown_state');
+  assert.equal(multi2.secondaryIssues.length, 1);
+  assert.equal(multi2.secondaryIssues[0].partKey, 'year');
+});
+
+test('offers unconfirmed question-only spelling hints for unambiguous 1-letter typos without guessing', () => {
+  const tmState = validateAndDecode('L17110TM1973PLC019786', CURRENT_YEAR);
+  assert.equal(tmState.status, 'invalid');
+  assert.equal(tmState.error.code, 'unknown_state');
+  assert.match(tmState.error.suggestionQuestion, /TN/);
+  assert.match(tmState.error.suggestionQuestion, /Tamil Nadu/);
+  assert.match(tmState.error.suggestionQuestion, /\?/);
+
+  const zzState = validateAndDecode('L17110ZZ1973PLC019786', CURRENT_YEAR);
+  assert.equal(zzState.error.suggestionQuestion, '');
+
+  const plgType = validateAndDecode('L17110MH1973PLG019786', CURRENT_YEAR);
+  assert.equal(plgType.status, 'invalid');
+  assert.equal(plgType.error.code, 'unknown_company_type');
+  assert.match(plgType.error.suggestionQuestion, /PLC/);
+  assert.match(plgType.error.suggestionQuestion, /\?/);
+});
+
+test('includes 2-part LLPIN visual slots when an LLPIN is recognized', () => {
+  const llpin = validateAndDecode('AAA-1234', CURRENT_YEAR);
+  assert.equal(llpin.status, 'llpin_recognized');
+  assert.equal(llpin.llpinSlots.length, 2);
+  assert.equal(llpin.llpinSlots[0].value, 'AAA');
+  assert.equal(llpin.llpinSlots[1].value, '1234');
+});
+
+test('builds 21-character alignment guide for near-length CIN typos (20 and 22 chars)', () => {
+  const align20 = getLengthAlignment('L17110MH1973PLC01978');
+  assert.equal(align20.cleanedLength, 20);
+  assert.equal(align20.delta, -1);
+  assert.equal(align20.segments.length, 6);
+  assert.equal(align20.segments[5].actual, '01978');
+  assert.equal(align20.segments[5].missingCount, 1);
+  assert.equal(align20.overflow, '');
+
+  const align22 = getLengthAlignment('L17110MH1973PLC0197861');
+  assert.equal(align22.cleanedLength, 22);
+  assert.equal(align22.delta, 1);
+  assert.equal(align22.overflow, '1');
+});
+
+test('compares two CINs cleanly across all 6 parts and formats copy-ready diff summary', () => {
+  const identical = compareCins(
+    '  l17110 mh 1973-plc 019786  ',
+    'L17110MH1973PLC019786',
+    CURRENT_YEAR
+  );
+  assert.equal(identical.status, 'identical');
+  assert.equal(identical.partDiffs.length, 6);
+  assert.ok(identical.partDiffs.every((row) => row.matches));
+
+  const diff = compareCins(
+    'L17110MH1973PLC019786',
+    'U17110MH1973PTC019786',
+    CURRENT_YEAR
+  );
+  assert.equal(diff.status, 'partial_diff');
+  const diffKeys = diff.partDiffs.filter((r) => !r.matches).map((r) => r.key);
+  assert.deepEqual(diffKeys, ['listing', 'companyType']);
+  const typeDiff = diff.partDiffs.find((r) => r.key === 'companyType');
+  assert.equal(typeDiff.charDiffs[1].same, false);
+
+  const summary = formatComparisonSummary(diff);
+  assert.match(summary, /L17110MH1973PLC019786/);
+  assert.match(summary, /U17110MH1973PTC019786/);
+  assert.match(summary, /Differs/);
+  assert.match(summary, /Format checking cannot prove/);
+
+  const mixedTypes = compareCins('L17110MH1973PLC019786', 'AAA-1234', CURRENT_YEAR);
+  assert.equal(mixedTypes.status, 'different_types');
 });
