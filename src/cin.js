@@ -69,12 +69,12 @@ function lookalikeHint(expected, foundChar) {
   return '';
 }
 
-function detectExtraWords(trimmedUpper, cleaned) {
-  if (/[^A-Z0-9\s-]/.test(trimmedUpper)) {
+function detectExtraWords(normalizedUpper, cleaned) {
+  if (/[^A-Z0-9\s-]/.test(normalizedUpper)) {
     return true;
   }
 
-  const tokens = trimmedUpper.split(/\s+/).filter(Boolean);
+  const tokens = normalizedUpper.split(/\s+/).filter(Boolean);
   if (tokens.length <= 1) {
     return false;
   }
@@ -85,22 +85,34 @@ function detectExtraWords(trimmedUpper, cleaned) {
   }
 
   // Reject multi-token inputs where one token (ignoring hyphens) already looks like
-  // a full CIN or LLPIN while additional words accompany it.
-  const hasFullStandaloneCode = tokens.some((token) => {
-    const bare = token.replace(/-/g, '');
-    return bare.length === 21 || /^[A-Z]{3}\d{4}$/.test(bare);
-  });
-  if (hasFullStandaloneCode && cleaned.length > 21) {
+  // a full CIN (>21 total chars) or LLPIN (>7 total chars) surrounded by extra words.
+  const hasFullStandaloneCin = tokens.some(
+    (token) => token.replace(/-/g, '').length === 21
+  );
+  if (hasFullStandaloneCin && cleaned.length > 21) {
     return true;
   }
 
-  // Also detect two adjacent tokens forming an LLPIN accompanied by other prose tokens.
+  const hasFullStandaloneLlpin = tokens.some((token) =>
+    /^[A-Z]{3}\d{4}$/.test(token.replace(/-/g, ''))
+  );
+  if (hasFullStandaloneLlpin && cleaned.length > 7) {
+    return true;
+  }
+
+  // Detect two adjacent tokens forming an LLPIN accompanied by extra words (e.g. "Partner AAA 1234").
   const adjacentLlpin = tokens.some((token, idx) => {
     if (idx === tokens.length - 1) return false;
     const pair = (token + tokens[idx + 1]).replace(/-/g, '');
-    return /^[A-Z]{3}\d{4}$/.test(pair) && tokens.length > 2;
+    return /^[A-Z]{3}\d{4}$/.test(pair) && cleaned.length > 7;
   });
   if (adjacentLlpin) {
+    return true;
+  }
+
+  // Multi-word prose phrases without any digits (such as company names pasted by mistake)
+  // are rejected as extra words rather than confusing length counts.
+  if (!/\d/.test(cleaned) && tokens.some((token) => /^[A-Z]{4,}$/.test(token))) {
     return true;
   }
 
@@ -113,10 +125,12 @@ function detectExtraWords(trimmedUpper, cleaned) {
 export function cleanInput(raw) {
   const original = typeof raw === 'string' ? raw : '';
   const trimmed = original.trim();
-  const trimmedUpper = trimmed.toUpperCase();
-  const cleaned = trimmedUpper.replace(/[\s-]+/g, '');
-  const hasDisallowedChars = /[^A-Z0-9\s-]/.test(trimmedUpper);
-  const hasExtraWords = detectExtraWords(trimmedUpper, cleaned);
+  const normalizedUpper = trimmed
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .toUpperCase();
+  const cleaned = normalizedUpper.replace(/[\s-]+/g, '');
+  const hasDisallowedChars = /[^A-Z0-9\s-]/.test(normalizedUpper);
+  const hasExtraWords = detectExtraWords(normalizedUpper, cleaned);
   const changed = cleaned !== original;
 
   return {

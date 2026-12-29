@@ -282,3 +282,44 @@ test('guided examples cover valid CIN, LLPIN, and broken CIN cleanly', () => {
     'invalid'
   );
 });
+
+test('catches extra non-label words around LLPINs and multi-word company prose', () => {
+  for (const input of [
+    'Firm AAA-1234',
+    'Partner AAA 1234',
+    'Tata Consultancy Services',
+    'Infosys India',
+  ]) {
+    const res = validateAndDecode(input, CURRENT_YEAR);
+    assert.equal(res.status, 'invalid', `Expected ${input} to be rejected`);
+    assert.equal(
+      res.error.code,
+      'extra_words',
+      `Expected extra_words for "${input}", got "${res.error.code}"`
+    );
+  }
+});
+
+test('normalizes typographic Unicode dashes pasted from PDFs or documents', () => {
+  const llpin = validateAndDecode('AAA\u20131234', CURRENT_YEAR);
+  assert.equal(llpin.status, 'llpin_recognized');
+  assert.equal(llpin.llpinFormatted, 'AAA-1234');
+  assert.equal(llpin.changed, true);
+
+  const cin = validateAndDecode('L17110\u2013MH\u20131973\u2013PLC\u2013019786', CURRENT_YEAR);
+  assert.equal(cin.status, 'valid_cin');
+  assert.equal(cin.cleaned, 'L17110MH1973PLC019786');
+});
+
+test('keeps spaced broken CINs on length and character diagnostics rather than flagging extra words', () => {
+  const spacedShort = validateAndDecode('L17110 MH 1973 PLC 01978', CURRENT_YEAR);
+  assert.equal(spacedShort.status, 'invalid');
+  assert.equal(spacedShort.error.code, 'wrong_length');
+  assert.match(spacedShort.error.message, /20/);
+
+  const spacedBadChar = validateAndDecode('L17110 MH 197O PLC 019786', CURRENT_YEAR);
+  assert.equal(spacedBadChar.status, 'invalid');
+  assert.equal(spacedBadChar.error.code, 'bad_character');
+  assert.equal(spacedBadChar.error.partKey, 'year');
+  assert.match(spacedBadChar.error.message, /O and zero/i);
+});
