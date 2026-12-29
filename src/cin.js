@@ -281,9 +281,9 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       const article = spec.expected === 'letter' ? 'a letter' : 'a digit';
       const foundKind = isLetter(ch) ? `the letter ${ch}` : `the digit ${ch}`;
       const hint = lookalikeHint(spec.expected, ch);
-      const actionBase =
-        hint ||
-        `Check character ${pos1} in the ${spec.segmentName} on the source document and replace ${foundKind} with ${article}.`;
+      const actionBase = hint
+        ? `Compare character ${pos1} (${spec.segmentName}) against the original incorporation certificate or PDF and fix the lookalike character.`
+        : `Check character ${pos1} in the ${spec.segmentName} on the source document and replace ${foundKind} with ${article}.`;
       return makeInvalid(cleanState, {
         code: 'bad_character',
         heading: `Wrong character type at position ${pos1}`,

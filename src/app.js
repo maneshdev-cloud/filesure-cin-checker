@@ -76,26 +76,23 @@ function renderEmptyState() {
 
 function renderInputEcho(result) {
   const echo = createEl('div', 'echo-card');
+  const displayNormalized =
+    result.status === 'llpin_recognized'
+      ? result.llpinFormatted
+      : result.cleaned;
+  const displayChanged = displayNormalized !== result.raw;
 
   const rawRow = createEl('div', 'echo-row');
   rawRow.appendChild(createEl('span', 'echo-label', 'Value you pasted:'));
   rawRow.appendChild(createEl('code', 'echo-value', result.raw));
   echo.appendChild(rawRow);
 
-  if (result.changed) {
+  if (displayChanged) {
     const cleanedRow = createEl('div', 'echo-row');
     cleanedRow.appendChild(
       createEl('span', 'echo-label', 'Cleaned value used for checking:')
     );
-    cleanedRow.appendChild(
-      createEl(
-        'code',
-        'echo-value',
-        result.status === 'llpin_recognized'
-          ? result.llpinFormatted
-          : result.cleaned
-      )
-    );
+    cleanedRow.appendChild(createEl('code', 'echo-value', displayNormalized));
     echo.appendChild(cleanedRow);
     echo.appendChild(
       createEl(
@@ -116,6 +113,15 @@ function renderInputEcho(result) {
 
   resultsRegion.appendChild(echo);
 }
+
+const SHORT_SLOT_LABELS = {
+  listing: 'Listing',
+  industry: 'Industry',
+  state: 'State',
+  year: 'Year',
+  companyType: 'Type',
+  regNo: 'Reg. no.',
+};
 
 function renderAnatomyStrip(result) {
   if (!result.slots || result.slots.length === 0) {
@@ -158,8 +164,9 @@ function renderAnatomyStrip(result) {
     btn.setAttribute('aria-pressed', String(selectedPartKey === slot.key));
     btn.title = `${slot.label} (characters ${slot.positions})`;
 
+    const shortLabel = SHORT_SLOT_LABELS[slot.key] ?? slot.label;
     btn.appendChild(
-      createEl('span', 'slot-meta', `${slot.positions} · ${slot.label}`)
+      createEl('span', 'slot-meta', `${slot.positions} · ${shortLabel}`)
     );
 
     const charsEl = createEl('span', 'slot-chars');
