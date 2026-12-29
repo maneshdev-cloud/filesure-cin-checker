@@ -1,0 +1,10 @@
+.git
+.github
+tests
+ai-chats
+docs
+package.json
+README.md
+RESEARCH_NOTES.md
+DECISIONS.md
+STEERING_LOG.md
