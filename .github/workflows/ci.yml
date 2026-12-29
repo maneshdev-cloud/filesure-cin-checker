@@ -14,5 +14,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Check ES module syntax
+        run: |
+          node --check src/codes.js
+          node --check src/cin.js
+          node --check src/app.js
       - name: Run zero-dependency Node test matrix
         run: npm test

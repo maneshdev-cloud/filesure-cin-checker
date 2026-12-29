@@ -6,7 +6,7 @@
     <title>FileSure CIN Checker — Plain-English Indian CIN &amp; LLPIN Decoder</title>
     <meta
       name="description"
-      content="Check and decode 21-character Indian Corporate Identity Numbers (CIN) and 7-character LLPINs in plain English right in your browser."
+      content="Check, decode, and compare 21-character Indian Corporate Identity Numbers (CIN) and 7-character LLPINs in plain English right in your browser."
     />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -18,8 +18,8 @@
           <div>
             <h1 class="brand-title">FileSure CIN Format Checker</h1>
             <p class="brand-subtitle">
-              Plain-English structure check for Indian CINs and LLPINs — runs
-              100% locally in your browser.
+              Plain-English structure check &amp; comparison for Indian CINs and
+              LLPINs — runs 100% locally in your browser.
             </p>
           </div>
         </div>
@@ -32,57 +32,178 @@
 
     <main class="container main-content">
       <section class="card checker-card" aria-labelledby="checker-heading">
-        <div class="checker-header">
-          <div>
-            <h2 id="checker-heading" class="section-title">
-              Check &amp; decode an identifier
-            </h2>
-            <p class="section-help">
-              Paste a 21-character Corporate Identity Number (CIN) or a
-              7-character LLPIN. Extra spaces, hyphens, and lowercase letters
-              are cleaned automatically.
-            </p>
+        <div class="mode-bar">
+          <div class="mode-tabs" role="tablist" aria-label="Checker mode">
+            <button
+              type="button"
+              id="tab-single"
+              class="mode-tab is-active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-single"
+            >
+              Check single value
+            </button>
+            <button
+              type="button"
+              id="tab-compare"
+              class="mode-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-compare"
+            >
+              Compare two values
+            </button>
           </div>
           <span id="char-count-pill" class="char-pill" aria-live="off"
             >0 characters</span
           >
         </div>
 
-        <form id="cin-form" class="checker-form" novalidate>
-          <label for="cin-input" class="visually-hidden">
-            Corporate Identity Number (CIN) or LLPIN
-          </label>
-          <div class="input-row">
-            <input
-              id="cin-input"
-              name="cin"
-              type="text"
-              class="cin-input"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              placeholder="e.g. L17110MH1973PLC019786 or AAA-1234"
-              aria-describedby="examples-caption"
-            />
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">
-                Check format
-              </button>
-              <button
-                type="button"
-                id="clear-btn"
-                class="btn btn-ghost"
-                hidden
-              >
-                Clear
-              </button>
+        <div id="panel-single" role="tabpanel" aria-labelledby="tab-single">
+          <div class="checker-header">
+            <div>
+              <h2 id="checker-heading" class="section-title">
+                Check &amp; decode an identifier
+              </h2>
+              <p class="section-help">
+                Paste a 21-character Corporate Identity Number (CIN) or a
+                7-character LLPIN. Spaces, hyphens, and lowercase letters are
+                cleaned automatically.
+              </p>
+            </div>
+            <span class="shortcut-hint" aria-hidden="true"
+              ><kbd>/</kbd> focus · <kbd>Esc</kbd> clear</span
+            >
+          </div>
+
+          <form id="cin-form" class="checker-form" novalidate>
+            <label for="cin-input" class="visually-hidden">
+              Corporate Identity Number (CIN) or LLPIN
+            </label>
+            <div class="input-row">
+              <input
+                id="cin-input"
+                name="cin"
+                type="text"
+                class="cin-input"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="e.g. L17110MH1973PLC019786 or AAA-1234"
+                aria-describedby="examples-caption"
+              />
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                  Check format
+                </button>
+                <button type="button" id="paste-btn" class="btn btn-secondary">
+                  Paste
+                </button>
+                <button
+                  type="button"
+                  id="clear-btn"
+                  class="btn btn-ghost"
+                  hidden
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="examples-bar">
+            <span id="examples-caption" class="examples-label">Examples:</span>
+            <div
+              id="examples-list"
+              class="examples-list"
+              role="group"
+              aria-label="Guided example inputs"
+            ></div>
+          </div>
+        </div>
+
+        <div
+          id="panel-compare"
+          role="tabpanel"
+          aria-labelledby="tab-compare"
+          hidden
+        >
+          <div class="checker-header">
+            <div>
+              <h2 class="section-title">Compare two CIN or LLPIN values</h2>
+              <p class="section-help">
+                Paste two values (for example, from an incorporation certificate
+                and an invoice) to see which of the 6 parts match or differ.
+              </p>
             </div>
           </div>
-        </form>
 
-        <div class="examples-bar">
-          <span id="examples-caption" class="examples-label">Examples:</span>
-          <div id="examples-list" class="examples-list" role="group" aria-label="Guided example inputs"></div>
+          <form id="compare-form" class="compare-form" novalidate>
+            <div class="compare-inputs">
+              <div class="compare-field">
+                <label for="compare-input-a" class="field-label"
+                  >Value A (source document)</label
+                >
+                <input
+                  id="compare-input-a"
+                  type="text"
+                  class="cin-input cin-input-compact"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="e.g. L17110MH1973PLC019786"
+                />
+              </div>
+              <div class="compare-field">
+                <label for="compare-input-b" class="field-label"
+                  >Value B (second document)</label
+                >
+                <input
+                  id="compare-input-b"
+                  type="text"
+                  class="cin-input cin-input-compact"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="e.g. U17110MH1973PTC019786"
+                />
+              </div>
+            </div>
+
+            <div class="compare-actions-bar">
+              <div class="compare-examples">
+                <span class="examples-label">Examples:</span>
+                <button
+                  type="button"
+                  id="compare-sample-diff"
+                  class="example-chip"
+                >
+                  Try close difference (PLC vs PTC)
+                </button>
+                <button
+                  type="button"
+                  id="compare-sample-same"
+                  class="example-chip"
+                >
+                  Try messy vs clean match
+                </button>
+              </div>
+              <div class="form-actions">
+                <button type="button" id="swap-btn" class="btn btn-secondary">
+                  Swap
+                </button>
+                <button
+                  type="button"
+                  id="clear-compare-btn"
+                  class="btn btn-ghost"
+                  hidden
+                >
+                  Clear both
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       </section>
 
@@ -95,7 +216,8 @@
 
       <details class="card reference-card">
         <summary class="reference-summary">
-          How to read a 21-character CIN vs a 7-character LLPIN
+          How to read a CIN vs LLPIN &amp; search verified code tables (44 states
+          · 13 types)
         </summary>
         <div class="reference-grid">
           <div class="ref-item">
@@ -148,6 +270,23 @@
           digits) instead of a 21-character CIN. Neither CINs nor LLPINs contain
           a mathematical check digit.
         </p>
+
+        <div class="code-explorer">
+          <div class="code-explorer-header">
+            <label for="code-search-input" class="field-label"
+              >Search verified state or company type codes</label
+            >
+            <input
+              id="code-search-input"
+              type="search"
+              class="code-search-input"
+              placeholder="e.g. TG, Maharashtra, FTC, Section 8"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div id="code-explorer-results" class="code-explorer-results"></div>
+        </div>
       </details>
     </main>
 

@@ -1,6 +1,6 @@
 # Architecture, Feature & Engineering Decisions
 
-Written in first-person project reasoning to explain both **what we chose** and **what we deliberately rejected** within the 3-hour core scope.
+Written in first-person project reasoning to explain both **what we chose** and **what we deliberately rejected** across the core MVP and second-pass elevation.
 
 ---
 
@@ -12,7 +12,7 @@ Written in first-person project reasoning to explain both **what we chose** and 
 - **Why this fits:** Anyone can clone and open locally or deploy on GitHub Pages / Vercel cleanly in seconds, and pure modules (`src/codes.js`, `src/cin.js`) remain simple to inspect or extend live.
 
 ## 2. Rejecting Extra Surrounding Words (`CIN: L17110...`) Instead of Silent Regex Extraction
-- **Decision:** Strip outer whitespace, inner spaces, line breaks, and hyphens during cleaning, then explicitly reject inputs that include surrounding prose words, multiple separated tokens exceeding a code, or punctuation like `:`, `,`, `(`, `)`, `/`.
+- **Decision:** Strip outer whitespace, inner spaces, line breaks, and hyphens/typographic dashes during cleaning, then explicitly reject inputs that include surrounding prose words, multiple separated tokens exceeding a code, or punctuation like `:`, `,`, `(`, `)`, `/`.
 - **Rejected Option:** Using `raw.match(/[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}/)` silently to pluck a CIN out of a paragraph.
 - **Why safer:** Silent extraction can mask copying errors or make a user think the whole pasted block was verified. Instead, showing a dedicated `extra_words` error asks the user to paste **only** the CIN or LLPIN from their document (preventing confusing `"32 characters instead of 21"` errors).
 
@@ -22,14 +22,17 @@ Written in first-person project reasoning to explain both **what we chose** and 
 - **Why:** Real publicly listed Indian companies incorporated in the 1860s carry active MCA CINs today (e.g., *Bombay Burmah Trading Corporation Ltd*, `L99999MH1863PLC000002`), and India's first corporate registration law was **The Joint Stock Companies Act, 1850**. A `1956` or `1900` limit would falsely reject valid legacy Indian CINs.
 
 ## 4. Showing Verified Industry Code Without Guessing NIC Labels
-- **Decision:** Display Characters 2–6 strictly as the 5-digit numeric NIC code with plain-English explanation of what it identifies.
+- **Decision:** Display Characters 2–6 strictly as the 5-digit numeric NIC code with plain-English explanation noting that NIC revisions shifted across `NIC-1987`, `NIC-1998`, `NIC-2004`, and `NIC-2008`.
 - **Rejected Option:** Bundling an unverified 5-digit NIC-2008 map and claiming exact sector names for every number.
-- **Why:** CINs created before 2008–2009 embed NIC-2004 codes whose meanings diverge from NIC-2008; showing unverified labels risks giving wrong business descriptions to first-time users.
+- **Why:** Guessing sector names without knowing the incorporation era's NIC revision would misclassify older companies (for example, `17` mapped differently between earlier textile classifications and `NIC-2008` paper manufacturing).
 
-## 5. Chosen "Extra Usefulness" Scope vs. Rejected Extras
-- **Chosen Features (High Clarity, Low Bug Surface):**
-  1. **Interactive 6-Part Visual Anatomy Strip:** Color-coded chips (`Listing`, `Industry`, `State`, `Year`, `Type`, `Reg No`) linked bidirectionally with explanation cards (clicking/focusing highlights the matching breakdown; errors highlight the broken slot in red with an explicit icon).
-  2. **Copy-Ready Plain-English Summary:** One-click button copying the cleaned CIN, all 6 decoded parts, and the mandatory format-limit disclaimer.
-  3. **3 Guided Examples:** `Try a valid CIN`, `Try an LLPIN`, and `Try a broken CIN` so evaluators and beginners can test immediately.
-- **Rejected Extras:**
-  - *Compare two CINs side-by-side* and *LocalStorage recent history*: Deferred so the 12-step validation logic, edge cases, accessible phone UI, tests, AI steering records, and live walkthrough stay rock-solid within scope.
+## 5. High-Signal Functional Extras & Deliberate Rejections
+- **Implemented After Securing Core + Tests:**
+  1. **Bidirectional Interactive 6-Part Visual Anatomy Strip (plus 2-Part LLPIN Strip):** Color-coded chips with text/icon cues linked bidirectionally with the 6 explanation cards; defective segments highlight exact failing positions.
+  2. **21-Character Wrong-Length Alignment Preview:** Visually aligns near-length typos (`8–26` chars) against the 6 expected groups so missing digits (`01978_`) or overflow characters jump out immediately.
+  3. **Left-to-Right Multi-Issue Detection + Confusable Typo Questions:** Main banner stops at the first left-to-right rule failure while listing downstream defects and only suggesting 1-letter typos (`TM` -> `TN?`, `PLG` -> `PLC?`) via OCR confusable filtering framed strictly as unconfirmed questions.
+  4. **Side-by-Side Comparison Tab (`Check single value` | `Compare two values`):** Cleanly separated tab letting reviewers compare certificate vs invoice CINs across all 6 parts with character-level diff highlights and copyable comparison reports.
+  5. **Client-Only URL Fragment Sharing (`#cin=...` / `#a=...&b=...`) & Searchable Code Directory (`<details>`):** Opt-in URL hash sharing never hits HTTP logs, and the collapsed reference table lets users filter all 44 state prefixes and 13 company types without cluttering the page.
+  6. **Copy-Ready Plain-English Summaries & Guided Examples.**
+- **Still Deliberately Rejected:**
+  - *LocalStorage recent history:* Avoided persisting user-checked identifiers to disk/browser storage to preserve strict zero-persistence privacy.

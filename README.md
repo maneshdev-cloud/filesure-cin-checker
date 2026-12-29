@@ -1,63 +1,61 @@
 # FileSure CIN Checker
 
-[![CI](https://github.com/maneshdev-cloud/filesure-cin-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/maneshdev-cloud/filesure-cin-checker/actions/workflows/ci.yml)
+[![Tests & Deploy Check](https://github.com/maneshdev-cloud/filesure-cin-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/maneshdev-cloud/filesure-cin-checker/actions/workflows/ci.yml)
 
 **Live public app:** https://filesure-cin-checker-wheat.vercel.app  
 **GitHub repository:** https://github.com/maneshdev-cloud/filesure-cin-checker
 
-A browser-only, plain-English checker and decoder for Indian 21-character **Corporate Identity Numbers (CIN)** and 7-character **LLPINs** (`AAA-1234`). Built with zero runtime dependencies and zero backend uploads.
+A browser-only, plain-English checker, decoder, and side-by-side comparator for Indian 21-character **Corporate Identity Numbers (CIN)** and 7-character **LLPINs** (`AAA-1234`). Built in Vanilla HTML, CSS, and ES Modules with zero runtime dependencies and zero backend uploads.
 
 > **Important limit:** Format checking cannot prove that a company exists or that the CIN belongs to a named company. Always match the CIN with the source document.
 
-## What It Answers in Plain English
+## Key Capabilities
 
-1. **What the page read from your input:** Automatically cleans leading/trailing whitespace, inner spaces, hyphens, typographic dashes, and lowercase letters—while visibly showing both `Value you pasted` and `Cleaned value used for checking` whenever anything changed.
-2. **CIN vs LLPIN vs neither:** Recognizes 7-character LLPINs (such as `AAA-1234` or `aab 0042`) separately and explains why 6-part company CIN decoding does not apply to Limited Liability Partnerships.
-3. **What every part means:** Produces a 1-sentence story, an **Interactive 6-Part Visual Anatomy Strip** linked to 6 plain-English cards, and a **Copy plain-English summary** button:
-   - Pos 1: Listing status (`L` Listed / `U` Unlisted)
-   - Pos 2–6: 5-digit NIC industry classification code (preserved verbatim without guessing sector names)
-   - Pos 7–8: 2-letter State / Union Territory RoC code (includes standard + verified legacy/transitional codes such as `LA`, `TG`, `OD`, `UR`, `UA`, `BH`, `ME`, `MI`, `DD`, `DN` with transparency notes)
-   - Pos 9–12: Incorporation year (`1850` through current year, supporting historical registrations such as `L99999MH1863PLC000002`)
-   - Pos 13–15: Company type (`PLC`, `PTC`, `OPC`, `NPL`, `GOI`, `SGC`, `FTC`, `GAP`, `GAT`, `ULL`, `ULT`, plus cautious specialist entries `FLC` and `GOC`)
-   - Pos 16–21: 6-digit RoC registration number (leading zeros preserved verbatim)
-4. **If invalid, what failed and what to check next:** Follows a fixed 12-step validation precedence (empty input -> extra prose/punctuation -> LLPIN -> 21-char length -> character type per position -> listing letter -> state code -> year bounds -> company type), highlights the exact broken slot/character, and surfaces `'O'`/`'0'` and `'I'`/`'L'`/`'1'` lookalike guidance.
+1. **Visible input cleaning:** Strips whitespace, line breaks, hyphens, and typographic Unicode dashes (`–`) and uppercases letters while displaying both `Value you pasted` and `Cleaned value used for checking` when formatting changed.
+2. **CIN vs LLPIN separation:** Detects 7-character LLPINs (`AAA-1234`, `aab 0042`) early with a 2-part visual card (`Series prefix` + `Serial number`) and explains why 6-part company rules do not apply.
+3. **Interactive 6-part plain-English decode:**
+   - Bidirectional **6-part Visual Anatomy Strip** synced with 6 explanation cards (`Listing`, `Industry`, `State`, `Year`, `Type`, `Reg. no.`).
+   - One-sentence plain-English story, `Copy plain-English summary`, and privacy-safe `#cin=...` / `#a=...&b=...` hash share links (never transmitted to HTTP servers).
+   - Preserves leading zeros verbatim (e.g. `019786`, `000123`) and avoids guessing NIC sector labels because code tables shifted across `NIC-1987/1998/2004/2008`.
+4. **Actionable diagnostics (fixed left-to-right validation):**
+   - Rejects surrounding prose labels (`"CIN: ..."`, `"Firm AAA-1234"`, `"Tata Consultancy Services"`) clearly instead of miscounting characters.
+   - Displays a **21-character alignment preview** on near-length typos (`8–26` chars) so missing digits (`01978_`) or overflow characters jump out visually.
+   - Enforces left-to-right segment precedence (`Listing` -> `Industry` -> `State` -> `Year` -> `Company Type` -> `Registration No`), flags downstream defects in multi-typo strings, surfaces `'O'`/`'0'` & `'I'`/`'L'`/`'1'` lookalike guidance, and offers **question-only** unconfirmed OCR typo checks (`TM` -> `TN (Tamil Nadu)?`) without auto-correcting.
+5. **Compare two values mode & searchable code tables:**
+   - Clean tab to compare two CINs/LLPINs side-by-side across all 6 segments with character-level diff highlights, `Swap`, and copyable diff reports.
+   - Searchable reference table inside the collapsed bottom drawer covering all **44** verified State/UT prefixes (including transitional/legacy `LA`, `TG`, `OD`, `UR`, `UA`, `BH`, `ME`, `MI` and merged `DD`/`DN`) and **13** company type codes.
 
 ## Project Structure
 
-- [index.html](./index.html) — Semantic HTML entry point with accessible form, guided examples, and CIN/LLPIN reference toggle.
-- [styles.css](./styles.css) — Clean, responsive light theme with zero horizontal overflow at `390px` mobile and `1280px` desktop.
-- [src/codes.js](./src/codes.js) — Verified MCA lookup tables, year bounds, and 3 guided examples.
-- [src/cin.js](./src/cin.js) — Pure, DOM-free input normalization, 12-step validator, decoder, and clipboard summary formatter.
-- [src/app.js](./src/app.js) — Browser event controller using safe text DOM updates (`textContent` only).
-- [tests/cin.test.js](./tests/cin.test.js) — Automated Node `node:test` suite (`18` tests covering valid, edge-case, cleaning, boundary, precedence, and regression scenarios).
-- [RESEARCH_NOTES.md](./RESEARCH_NOTES.md) — Verified MCA structure rules and domain research notes.
-- [DECISIONS.md](./DECISIONS.md) — Architectural rationale for Vanilla ES Modules + Node native test runner.
-- [STEERING_LOG.md](./STEERING_LOG.md) — Documented AI steering constraints and caught bugs fixed across commits.
-- [ai-chats/](./ai-chats/README.md) — Chronological Markdown records of research, TDD, and visual audit sessions.
-- [docs/VIDEO_OUTLINE.md](./docs/VIDEO_OUTLINE.md) — Bullet-point memory aid for recording the 5–10 minute walkthrough video.
+- [index.html](./index.html) — Semantic HTML entry point with mode tabs, guided examples, and collapsible reference explorer.
+- [styles.css](./styles.css) — Clean responsive ledger styling (`0` horizontal overflow verified at `390px` mobile and `1280px` desktop).
+- [src/codes.js](./src/codes.js) — Authoritative verified MCA tables, year bounds (`1850`–current year), and guided examples.
+- [src/cin.js](./src/cin.js) — Pure, DOM-free cleaning, validator, `getLengthAlignment`, `compareCins`, and clipboard summary builders.
+- [src/app.js](./src/app.js) — Browser UI controller using safe `textContent` rendering and URL fragment hydration.
+- [tests/cin.test.js](./tests/cin.test.js) — Zero-dependency `node:test` suite (**23** tests).
+- [RESEARCH_NOTES.md](./RESEARCH_NOTES.md) — Researched MCA structure rules and ambiguity decisions.
+- [DECISIONS.md](./DECISIONS.md) — Architectural rationale and chosen/rejected scope.
+- [STEERING_LOG.md](./STEERING_LOG.md) — Documented AI steering, verified fixes, and regression commits.
+- [ai-chats/](./ai-chats/README.md) — Chronological Markdown exports of all AI engineering sessions.
+- [docs/VIDEO_OUTLINE.md](./docs/VIDEO_OUTLINE.md) — Bullet-point outline for recording the live walkthrough video.
 
 ## Running Locally & Testing
 
-No install or build step is needed. Requires **Node.js 20+** (verified on `Node v24.13.0`) to run the automated test suite or serve locally:
+Requires **Node.js 20+** (verified on `Node v24.13.0`). Zero `npm install` needed:
 
 ```bash
-# Run automated test suite
+# Syntax check ES modules + run all 23 unit/regression tests
+node --check src/codes.js && node --check src/cin.js && node --check src/app.js
 npm test
 
-# Serve statically in any local HTTP server (ES modules require http:// rather than file://)
-npx --yes serve .
-```
-
-Or with Python:
-
-```bash
+# Serve locally over HTTP
 python -m http.server 4173
 ```
 
-Then open `http://127.0.0.1:4173/` in your browser.
+Open `http://127.0.0.1:4173/` in any browser.
 
 ## Known Limitations
 
-- **No live MCA verification:** Indian CINs and LLPINs contain **no mathematical check digit**; passing format validation does not confirm active registration or company identity.
-- **No guessed NIC sector names:** Keeps the 5-digit industry code accurate rather than guessing from an unverified sector table.
-- **No bulk lookup or persistence:** Intentionally scoped as a fast, zero-tracking, single-identifier checker.
+- **No live MCA verification:** Indian CINs and LLPINs contain **no mathematical check digit**; passing format validation does not prove a company exists or belongs to a named entity.
+- **No guessed NIC sector names:** Keeps 5-digit industry codes verbatim without guessing across historical NIC revisions.
+- **Zero persistence:** Does not save recent checks to local storage or external servers.
