@@ -1,6 +1,6 @@
 # 2026-12-30 — Query Mail Updates, Research Verification & Documentation Audit
 
-> Contains only the visible conversation messages (`User` verbatim and chronological `Assistant` replies) for the 2026-12-30 query-mail follow-up and documentation audit up to `L4224` (`do not push wait for my verification`, whose response is generated immediately following this export; earlier non-FileSure turns before `L3488` belong to unrelated prior assignments and are excluded). Tool calls, source code blocks, terminal commands, scripts, logs, raw test outputs, and internal reasoning traces are excluded.
+> Contains only the visible conversation messages (`User` verbatim and chronological `Assistant` replies) for the 2026-12-30 query-mail follow-up and documentation audit through `L4224` and its pre-push review handoff (`L4285`; earlier non-FileSure turns before `L3488` belong to unrelated prior assignments and are excluded). Tool calls, source code blocks, terminal commands, scripts, logs, raw test outputs, and internal reasoning traces are excluded.
 
 ---
 
@@ -57,3 +57,22 @@ Update all ai-chats/ Markdown files to contain ONLY the conversation between me 
 
 do not push wait for my verification
 ```
+
+## Assistant (`L4285` · 2026-12-30 12:25:36 IST (2026-12-30 06:55:36Z))
+
+Updated `README.md` and cleaned all `ai-chats/` Markdown files locally inside `filesure-cin-checker`—nothing was committed or pushed yet so you can verify everything first.
+
+### 1. Root `README.md` Audit & Rewrite
+Inspected the entire repository and rewrote `README.md` covering:
+- **Purpose & Design Goals:** Client-only privacy model, visible input cleaning, early CIN-vs-LLPIN separation, fixed validation order, and non-authoritative format boundaries.
+- **Implemented Features:** Single-value checking and Compare Two Values workflows, 21-character alignment guide, question-only typo hints, URL fragment sharing, keyboard shortcuts, clipboard fallback, and searchable code directory (`44` states, `13` company types).
+- **Tech Stack & Configurations:** Zero-dependency vanilla web stack, responsive styling breakpoints, GitHub Actions CI setup, and production bundle exclusions.
+- **Directory Tree & Diagrams:** Verified folder layout, system architecture diagram, and 12-step validation pipeline.
+- **Reference & Limitations:** Module overview, how the human–AI transcripts trace into `DECISIONS.md` and `STEERING_LOG.md`, local setup instructions, current unpushed workspace state, and portal/domain limitations.
+
+### 2. Conversation-Only `ai-chats/` Cleanup
+Removed tool calls, source code, terminal commands, scripts, logs, and internal reasoning blocks from `ai-chats/`, keeping strictly your verbatim prompts and chronological AI replies across the index and all four dated transcript files (`2` + `3` + `4` + `3` user messages through `L4224`), with nothing pushed yet pending your verification.
+
+---
+
+> *Transcript export boundary: This transcript ends at the assistant's pre-push review handoff (`L4285`). After this turn, the author reviewed the updated documentation, requested final end-to-end test and desktop/mobile browser verification, approved pushing to `main` (recorded in the repository commit history), and froze this Markdown archive cleanly without adding self-referential export turns.*
