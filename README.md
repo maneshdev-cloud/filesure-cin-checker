@@ -23,20 +23,24 @@ A browser-only, plain-English checker, decoder, and side-by-side comparator for 
    - Enforces left-to-right segment precedence (`Listing` -> `Industry` -> `State` -> `Year` -> `Company Type` -> `Registration No`), flags downstream defects in multi-typo strings, surfaces `'O'`/`'0'` & `'I'`/`'L'`/`'1'` lookalike guidance, and offers **question-only** unconfirmed OCR typo checks (`TM` -> `TN (Tamil Nadu)?`) without auto-correcting.
 5. **Compare two values mode & searchable code tables:**
    - Clean tab to compare two CINs/LLPINs side-by-side across all 6 segments with character-level diff highlights, `Swap`, and copyable diff reports.
-   - Searchable reference table inside the collapsed bottom drawer covering all **44** verified State/UT prefixes (including transitional/legacy `LA`, `TG`, `OD`, `UR`, `UA`, `BH`, `ME`, `MI` and merged `DD`/`DN`) and **13** company type codes.
+   - Searchable reference table inside the collapsed bottom drawer covering **44** State/UT prefixes (including transitional and legacy codes such as `LA`, `TG`, `OD`, `UR`, `UA`, `BH`, `ME`, `MI` and merged `DD`/`DN`) and **13** company type codes. See [RESEARCH_NOTES.md](./RESEARCH_NOTES.md) for which rules are established by official statutory/MCA/PIB/exchange records versus secondary practitioner references.
 
 ## Project Structure
 
 - [index.html](./index.html) — Semantic HTML entry point with mode tabs, guided examples, and collapsible reference explorer.
 - [styles.css](./styles.css) — Clean responsive ledger styling (`0` horizontal overflow verified at `390px` mobile and `1280px` desktop).
-- [src/codes.js](./src/codes.js) — Authoritative verified MCA tables, year bounds (`1850`–current year), and guided examples.
+- [src/codes.js](./src/codes.js) — Researched state/company-type lookup tables, year bounds (`1850`–current year), and guided examples (with uncertainty notes for edge codes).
 - [src/cin.js](./src/cin.js) — Pure, DOM-free cleaning, validator, `getLengthAlignment`, `compareCins`, and clipboard summary builders.
 - [src/app.js](./src/app.js) — Browser UI controller using safe `textContent` rendering and URL fragment hydration.
 - [tests/cin.test.js](./tests/cin.test.js) — Zero-dependency `node:test` suite (**23** tests).
-- [RESEARCH_NOTES.md](./RESEARCH_NOTES.md) — Researched MCA structure rules and ambiguity decisions.
+- [RESEARCH_NOTES.md](./RESEARCH_NOTES.md) — Researched CIN/LLPIN rules, full source URLs, official vs secondary source separation, and accepted/rejected rationale for every uncertain code.
 - [DECISIONS.md](./DECISIONS.md) — Architectural rationale and chosen/rejected scope.
 - [STEERING_LOG.md](./STEERING_LOG.md) — Documented AI steering, verified fixes, and regression commits.
-- [ai-chats/](./ai-chats/README.md) — Chronological Markdown exports of all AI engineering sessions.
+- [ai-chats/](./ai-chats/README.md) — Real, unedited date-named Markdown transcripts exported directly from session logs (`transcript_full.jsonl`), preserving verbatim user messages, errors, failed tests, and disclosed export boundaries:
+  - [2026-12-29-initial-brief-and-architecture.md](./ai-chats/2026-12-29-initial-brief-and-architecture.md)
+  - [2026-12-29-next-level-upgrades-and-review.md](./ai-chats/2026-12-29-next-level-upgrades-and-review.md)
+  - [2026-12-29-walkthrough-video-and-captions.md](./ai-chats/2026-12-29-walkthrough-video-and-captions.md)
+  - [2026-12-30-query-mail-updates.md](./ai-chats/2026-12-30-query-mail-updates.md)
 - [docs/VIDEO_OUTLINE.md](./docs/VIDEO_OUTLINE.md) — Bullet-point outline for recording the live walkthrough video.
 
 ## Running Locally & Testing

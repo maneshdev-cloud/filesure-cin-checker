@@ -150,11 +150,14 @@ test('recognizes LLPIN both with and without hyphens, spaces, and lowercase', ()
   assert.equal(exact.changed, true);
 });
 
-test('handles empty or whitespace-only input first', () => {
+test('handles empty or whitespace-only input first with CIN and LLPIN guidance', () => {
   for (const empty of ['', '   ', '\t\n']) {
     const res = validateAndDecode(empty, CURRENT_YEAR);
     assert.equal(res.status, 'invalid');
     assert.equal(res.error.code, 'empty_input');
+    assert.match(res.error.heading, /CIN/);
+    assert.match(res.error.heading, /LLPIN/);
+    assert.match(res.error.message, /Spaces, hyphens, and lowercase letters/i);
   }
 });
 

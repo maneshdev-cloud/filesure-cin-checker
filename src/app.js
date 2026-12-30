@@ -186,7 +186,7 @@ function renderEmptyState(isCompare = false) {
       '',
       isCompare
         ? 'Paste two CIN or LLPIN values above to compare every part'
-        : 'Paste a CIN above or pick one of the examples to begin'
+        : 'Paste a CIN or LLPIN to begin. Spaces, hyphens, and lowercase letters are fine.'
     )
   );
   const list = createEl('ul');

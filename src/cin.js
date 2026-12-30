@@ -479,10 +479,10 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       cleanState,
       {
         code: 'empty_input',
-        heading: 'Enter a 21-character CIN to check',
-        message: 'Nothing was entered yet.',
+        heading: 'Paste a CIN or LLPIN to begin',
+        message: 'Spaces, hyphens, and lowercase letters are fine.',
         action:
-          'Paste a 21-character CIN from a certificate of incorporation, invoice, or MCA filing, or try one of the sample buttons.',
+          'Paste a 21-character CIN or 7-character LLPIN from a certificate of incorporation, invoice, or MCA filing, or try one of the example buttons.',
         suggestionQuestion: '',
         partKey: null,
         highlightPositions: [],
