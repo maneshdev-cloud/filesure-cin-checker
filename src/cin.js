@@ -272,7 +272,7 @@ function collectSegmentDefects(cleaned, currentYear) {
       defects.push({
         code: 'unknown_state',
         heading: `State code "${stateCode}" is not in the MCA state list`,
-        message: `Characters 7 and 8 are "${stateCode}", which does not match any verified Indian state or union territory RoC code.`,
+        message: `Characters 7 and 8 are "${stateCode}", which does not match any supported Indian state or union territory RoC code.`,
         action:
           'Check characters 7 and 8 on the source document without guessing.',
         suggestionQuestion,
@@ -329,7 +329,7 @@ function collectSegmentDefects(cleaned, currentYear) {
       defects.push({
         code: 'unknown_company_type',
         heading: `Company type code "${typeCode}" is not recognized`,
-        message: `Characters 13 to 15 are "${typeCode}", which does not match the verified MCA company type codes supported by this tool.`,
+        message: `Characters 13 to 15 are "${typeCode}", which does not match any supported MCA company type code.`,
         action:
           'Check characters 13 to 15 (such as PLC, PTC, OPC, or NPL) on the source document or double-check the MCA portal.',
         suggestionQuestion,
@@ -624,7 +624,7 @@ export function validateAndDecode(raw, currentYear = new Date().getFullYear()) {
       positions: PART_DEFINITIONS[3].positions,
       value: yearStr,
       meaning: `Incorporated in ${yearStr}`,
-      note: `Within verified range ${MIN_INCORPORATION_YEAR}–${currentYear}.`,
+      note: `Within supported range ${MIN_INCORPORATION_YEAR}–${currentYear}.`,
     },
     {
       index: 5,

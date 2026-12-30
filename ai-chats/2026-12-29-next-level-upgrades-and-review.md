@@ -1,6 +1,6 @@
 # 2026-12-29 — Next-Level Upgrades, Readiness Review & Video Guidance
 
-> Contains only the visible conversation messages (`User` verbatim and chronological `Assistant` replies) covering the second-pass upgrades, readiness check, and walkthrough guidance. Tool calls, source code blocks, terminal commands, scripts, logs, raw test outputs, and internal reasoning traces are excluded.
+> Contains only the visible conversation messages (`User` prompts and chronological `Assistant` replies) covering the second-pass upgrades, readiness check, and walkthrough guidance. Tool calls, source code blocks, terminal commands, scripts, logs, raw test outputs, and internal reasoning traces are excluded.
 
 ---
 

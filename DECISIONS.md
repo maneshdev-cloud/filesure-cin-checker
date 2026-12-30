@@ -14,14 +14,14 @@ Written in first-person project reasoning to explain both **what we chose** and 
 ## 2. Rejecting Extra Surrounding Words (`CIN: L17110...`) Instead of Silent Regex Extraction
 - **Decision:** Strip outer whitespace, inner spaces, line breaks, and hyphens/typographic dashes during cleaning, then explicitly reject inputs that include surrounding prose words, multiple separated tokens exceeding a code, or punctuation like `:`, `,`, `(`, `)`, `/`.
 - **Rejected Option:** Using `raw.match(/[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}/)` silently to pluck a CIN out of a paragraph.
-- **Why safer:** Silent extraction can mask copying errors or make a user think the whole pasted block was verified. Instead, showing a dedicated `extra_words` error asks the user to paste **only** the CIN or LLPIN from their document (preventing confusing `"32 characters instead of 21"` errors).
+- **Why safer:** Silent extraction can mask copying errors or make a user think the whole pasted block was checked. Instead, showing a dedicated `extra_words` error asks the user to paste **only** the CIN or LLPIN from their document (preventing confusing `"32 characters instead of 21"` errors).
 
 ## 3. Earliest Incorporation Year Cutoff (`1850`)
 - **Decision:** Accept 4-digit years in `[1850, currentYear]`, returning `implausible_year` with an explicit rule explanation outside that window.
 - **Rejected Option:** Setting cutoff at `1956` (Companies Act, 1956) or `1900`.
 - **Why:** Real publicly listed Indian companies incorporated in the 1860s carry active MCA CINs today (e.g., *Bombay Burmah Trading Corporation Ltd*, `L99999MH1863PLC000002`), and India's first corporate registration law was **The Joint Stock Companies Act, 1850**. A `1956` or `1900` limit would falsely reject valid legacy Indian CINs.
 
-## 4. Showing Verified Industry Code Without Guessing NIC Labels
+## 4. Showing the 5-Digit Industry Code Without Guessing NIC Labels
 - **Decision:** Display Characters 2–6 strictly as the 5-digit numeric NIC code with plain-English explanation noting that NIC revisions shifted across `NIC-1987`, `NIC-1998`, `NIC-2004`, and `NIC-2008`.
 - **Rejected Option:** Bundling an unverified 5-digit NIC-2008 map and claiming exact sector names for every number.
 - **Why:** Guessing sector names without knowing the incorporation era's NIC revision would misclassify older companies (for example, `17` mapped differently between earlier textile classifications and `NIC-2008` paper manufacturing).

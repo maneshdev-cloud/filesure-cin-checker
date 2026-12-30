@@ -30,5 +30,5 @@
   - `src/app.js`, `index.html`, `styles.css`: Vanilla ES modules with zero build step and zero runtime dependencies (`textContent` safe rendering).
 
 ## 4. Automated Tests & Honest Limitations (~1 min)
-- Run `npm test` in terminal showing all **23** tests passing (plus `node --check src/*.js`).
+- Run `npm test` in terminal showing all **23** tests passing (plus `node --check` on `src/codes.js`, `src/cin.js`, `src/app.js`).
 - Restate the honest limit clearly: **format checking cannot prove a company exists or is active — always match against the official MCA record or source document.**

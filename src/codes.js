@@ -1,5 +1,5 @@
 /**
- * Verified MCA CIN / LLPIN reference tables and UI metadata.
+ * Supported MCA CIN / LLPIN reference tables and UI metadata.
  * See RESEARCH_NOTES.md for authoritative sources and verification notes.
  */
 
