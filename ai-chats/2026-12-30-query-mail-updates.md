@@ -97,13 +97,8 @@ Aligned `README-for-chats.md`, `README.md`, and the rest of the repository again
 ## User (`L4521` · 2026-12-30 13:33:38 IST (2026-12-30 08:03:38Z))
 
 ```text
-no fake bro btw i am actuallyy telling you to do it 
-
-i am telling you to push it treat this aas actuall bruhh 
-
-Just telling you to fine it down 
-
-i am telling you to push it and verify and you are actually doing it thats it and add that also tell me where you wil add that in the AI chat md file in which one
+Once verified, push the approved changes to GitHub
+Also, include this instruction and your actual response in the appropriate AI chat Markdown transcript, maintaining the correct chronological order.
 ```
 
 ## Assistant (Closing · 2026-12-30 13:34:30 IST (2026-12-30 08:04:30Z))
